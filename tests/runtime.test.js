@@ -116,3 +116,27 @@ test('every observable checklist step has a condition and valid target when need
     }
   }
 });
+
+test('a checkpoint saved during replay can branch without inheriting future commands', () => {
+  const run = new ApolloRuntime();
+  run.command('view', { view: 'xray' });
+  advance(run, 100);
+  run.command('rcs');
+  advance(run, 100);
+  run.startReplay();
+  advance(run, 20);
+
+  const checkpoint = JSON.parse(JSON.stringify(run.snapshot()));
+  assert.deepEqual(checkpoint.events.map((event) => event.type), ['view']);
+  const branch = new ApolloRuntime();
+  // A checkpoint written by an older release could include the original tick-100 command.
+  checkpoint.events.push(run.events[1]);
+  branch.restore(checkpoint);
+  branch.command('view', { view: 'systems' });
+  advance(branch, 140);
+  const expected = comparableTruth(branch);
+  assert.equal(expected.rcsPulseCount, 0);
+  branch.startReplay();
+  advance(branch, 160);
+  assert.deepEqual(branch.captureTruth(), expected);
+});

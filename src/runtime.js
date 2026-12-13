@@ -171,7 +171,8 @@ export class ApolloRuntime {
       parameterDataVersion: PARAMETER_DATA_VERSION,
       truth: this.captureTruth(),
       origin: clone(this.origin),
-      events: clone(this.events),
+      // A save made during playback starts a new branch at the displayed tick.
+      events: clone(this.replaying ? this.replaying.events.slice(0, this.replaying.index) : this.events),
       eventSeq: this.eventSeq,
     };
   }
@@ -188,7 +189,8 @@ export class ApolloRuntime {
     }
     this.assignTruth(snapshot.truth);
     this.origin = clone(snapshot.origin);
-    this.events = clone(snapshot.events);
+    // Older versions also saved future events when saving during replay.
+    this.events = clone(snapshot.events.filter((event) => event.tick <= this.tick));
     this.eventSeq = Number.isInteger(snapshot.eventSeq) ? snapshot.eventSeq : this.events.length;
     this.replaying = null;
   }
